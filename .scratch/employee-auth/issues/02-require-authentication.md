@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the access rule and API contract.
 
 **Blocked by:** 01 (Create an employee and log in)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `GET /health` and `POST /auth/login` work without a token.
 - [ ] Any other request with a missing, malformed, unknown or expired token returns 401 `{ "error": "Unauthorized" }` with `WWW-Authenticate: Bearer`.
