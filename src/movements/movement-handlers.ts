@@ -9,13 +9,26 @@ import {
   jsonBodyHandlers,
   sendInvalidBody,
 } from "../json-body.ts";
-import { recordMovement } from "./movements.ts";
+import { listMovements, recordMovement } from "./movements.ts";
 
-/** Creates the handlers of the endpoints that record movements. */
+/** Creates the handlers of the endpoints that record and list movements. */
 export function createMovementHandlers(db: Database) {
   return {
     recordReceipt: createRecordHandlers(db, "receipt"),
     recordIssue: createRecordHandlers(db, "issue"),
+
+    list(req: Request<{ id: string }>, res: Response) {
+      const productId = parseId(req.params.id);
+      const movements =
+        productId === undefined
+          ? undefined
+          : listMovements(db, productId, req.query.before);
+      if (movements === undefined) {
+        sendNotFound(res);
+        return;
+      }
+      res.json({ movements });
+    },
   };
 }
 

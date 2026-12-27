@@ -1,13 +1,19 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import type { Authentication } from "../auth/authentication.ts";
 import type { Database } from "../db/database.ts";
 import {
+  employees,
   movements,
   products,
   type MovementKind,
   type Unit,
 } from "../db/schema.ts";
 import { InsufficientStockError, InvalidValueError } from "../errors.ts";
+import { parseId } from "../ids.ts";
+import { findProduct } from "../products/products.ts";
+
+/** The most movements returned at once. */
+const portionSize = 100;
 
 type MovementRow = typeof movements.$inferSelect;
 
@@ -81,6 +87,37 @@ export function recordMovement(
   );
 }
 
+/**
+ * Returns at most `portionSize` movements of the product, newest first.
+ * `before` is the id as a client sent it: if it is given, only movements with a
+ * smaller id are returned. Returns undefined if the product does not exist.
+ * Throws an `InvalidValueError` if `before` is not a valid id.
+ */
+export function listMovements(
+  db: Database,
+  productId: number,
+  before: unknown,
+) {
+  if (findProduct(db, productId) === undefined) {
+    return undefined;
+  }
+  const beforeId = before === undefined ? undefined : parseBefore(before);
+  return db
+    .select({ movement: movements, recordedBy: employees.username })
+    .from(movements)
+    .innerJoin(employees, eq(employees.id, movements.employeeId))
+    .where(
+      and(
+        eq(movements.productId, productId),
+        beforeId === undefined ? undefined : lt(movements.id, beforeId),
+      ),
+    )
+    .orderBy(desc(movements.id))
+    .limit(portionSize)
+    .all()
+    .map(({ movement, recordedBy }) => toMovement(movement, recordedBy));
+}
+
 function toMovement(
   { id, kind, quantity, comment, recordedAt }: MovementRow,
   recordedBy: string,
@@ -94,6 +131,14 @@ function toMovement(
     recordedBy,
     recordedAt: recordedAt.toISOString(),
   };
+}
+
+function parseBefore(value: unknown): number {
+  const id = typeof value === "string" ? parseId(value) : undefined;
+  if (id === undefined) {
+    throw new InvalidValueError("before must be a valid movement id");
+  }
+  return id;
 }
 
 /** Returns the quantity in thousandths of the unit. */

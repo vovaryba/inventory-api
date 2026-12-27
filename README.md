@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Only logged-in employees can use the API. They keep a list of [products](#products) in it and record [receipts and issues](#receipts-and-issues), which change the stock. The history of these movements cannot be viewed yet.
+Only logged-in employees can use the API. They keep a list of [products](#products) in it and record [receipts and issues](#receipts-and-issues), which change the stock. Each product has a [history](#movement-history) of these movements.
 
 > [!WARNING]
 > The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it, and set [`TRUST_PROXY`](#reverse-proxy) to match.
@@ -216,6 +216,56 @@ For example, an issue of 20 from a stock of 12.5 gets:
 **Initial stock**: a new product has a stock of 0. Record the quantity already on the shelf as an ordinary receipt.
 
 **Mistakes**: a movement cannot be changed or deleted. To correct one, record the opposite movement: an issue of the same quantity for a wrong receipt, or a receipt for a wrong issue. Then record the right one. A request sent twice records two movements, and is corrected in the same way.
+
+## Movement history
+
+The history shows how the stock of a product came about, and who recorded each movement and when. This endpoint needs a token.
+
+| Request                       | Success                                                    |
+| ----------------------------- | ---------------------------------------------------------- |
+| `GET /products/:id/movements` | 200 with the newest movements, as `{ "movements": [...] }` |
+
+The movements are sorted from newest to oldest, and each has the same form as when it was [recorded](#receipts-and-issues):
+
+```json
+{
+  "movements": [
+    {
+      "id": 2,
+      "kind": "issue",
+      "quantity": 2.5,
+      "comment": null,
+      "recordedBy": "boris",
+      "recordedAt": "2026-03-02T09:15:00.000Z"
+    },
+    {
+      "id": 1,
+      "kind": "receipt",
+      "quantity": 12.5,
+      "comment": "First delivery",
+      "recordedBy": "anna",
+      "recordedAt": "2026-03-01T20:30:00.000Z"
+    }
+  ]
+}
+```
+
+- A product without movements has an empty list.
+- Movements of a deactivated employee still show their username.
+- An issue that was refused is not in the history. A mistake and the opposite movement that corrects it both are.
+
+**Older movements**: a response has at most 100 movements. To load older ones, send the `id` of the last movement you received as `before`:
+
+```sh
+curl -H "Authorization: Bearer <token>" "http://localhost:3000/products/1/movements?before=101"
+```
+
+The response has only movements with a smaller id. Repeat this until the list is empty, which means that there are no more.
+
+| Status | `error`                              | Cause                                                   |
+| ------ | ------------------------------------ | ------------------------------------------------------- |
+| 400    | `before must be a valid movement id` | `before` is not a valid id                              |
+| 404    | `Not found`                          | The product does not exist, or the id is not a valid id |
 
 ## Configuration
 

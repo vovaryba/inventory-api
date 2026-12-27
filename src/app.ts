@@ -36,6 +36,7 @@ export function createApp({ db, trustProxy = 0 }: AppDependencies) {
   const movementHandlers = createMovementHandlers(db);
   app.post("/products/:id/receipts", movementHandlers.recordReceipt);
   app.post("/products/:id/issues", movementHandlers.recordIssue);
+  app.get("/products/:id/movements", movementHandlers.list);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
