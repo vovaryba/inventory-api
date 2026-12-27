@@ -8,10 +8,13 @@ import { healthHandler } from "./health/handler.ts";
 
 export interface AppDependencies {
   db: Database;
+  /** Number of reverse proxies in front of the server. Defaults to 0. */
+  trustProxy?: number;
 }
 
-export function createApp({ db }: AppDependencies) {
+export function createApp({ db, trustProxy = 0 }: AppDependencies) {
   const app = express();
+  app.set("trust proxy", trustProxy);
 
   // The only public endpoints. They are not in routers, because a router would
   // also answer OPTIONS requests and expose any endpoint added to it later.

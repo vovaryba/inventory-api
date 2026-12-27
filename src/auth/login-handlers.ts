@@ -5,10 +5,13 @@ import express, {
 } from "express";
 import type { Database } from "../db/database.ts";
 import type { Credentials } from "../employees/employees.ts";
+import { createLoginLimiter } from "./login-limiter.ts";
 import { login } from "./login.ts";
 
 /** Creates the handlers of `POST /auth/login`, in the order they run. */
 export function createLoginHandlers(db: Database) {
+  const limiter = createLoginLimiter();
+
   return [
     express.json(),
     bodyErrorHandler,
@@ -19,11 +22,27 @@ export function createLoginHandlers(db: Database) {
         return;
       }
 
-      const session = await login(db, credentials);
+      const attempt = limiter.startAttempt(credentials.username, req.ip);
+      if ("retryAfterSeconds" in attempt) {
+        res
+          .status(429)
+          .set("Retry-After", String(attempt.retryAfterSeconds))
+          .json({ error: "Too many login attempts" });
+        return;
+      }
+
+      let session;
+      try {
+        session = await login(db, credentials);
+      } catch (error) {
+        attempt.cancel();
+        throw error;
+      }
       if (session === undefined) {
         res.status(401).json({ error: "Invalid username or password" });
         return;
       }
+      attempt.succeed();
       res.json({
         token: session.token,
         expiresAt: session.expiresAt.toISOString(),

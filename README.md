@@ -5,7 +5,7 @@ Inventory management API for a small shop, built with TypeScript, Express, Drizz
 Only logged-in employees can use the API. So far it has no stock endpoints, only the health check, login and logout.
 
 > [!WARNING]
-> The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it. Nothing limits password guessing yet, so do not expose the server to a network at all for now.
+> The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it, and set [`TRUST_PROXY`](#reverse-proxy) to match.
 
 ## Requirements
 
@@ -86,6 +86,11 @@ An employee can be logged in on several devices at once. Each login gives a sepa
 | ------ | ------------------------------ | ----------------------------------------------------------------- |
 | 400    | `Invalid request body`         | The body is not valid JSON, or a field is missing or not text     |
 | 401    | `Invalid username or password` | The username or password is wrong, or the employee is deactivated |
+| 429    | `Too many login attempts`      | Too many failed logins, see below                                 |
+
+After 5 failed logins within 15 minutes for the same username and IP address, further attempts for that username from that address get 429, even with the correct password. The `Retry-After` header says how many seconds to wait. That is when the oldest of those failures becomes 15 minutes old. Other addresses are not affected, and a successful login clears the count.
+
+The server keeps the counts in memory, so a restart clears them.
 
 ## Using the API
 
@@ -122,8 +127,16 @@ To change a setting, copy `.env.example` to `.env` and edit it.
 | --------------- | --------------------- | ------------------------------------------------------- |
 | `PORT`          | `3000`                | Port the server listens on                              |
 | `DATABASE_PATH` | `./data/inventory.db` | SQLite database file. The server creates it if missing. |
+| `TRUST_PROXY`   | `0`                   | Number of reverse proxies in front of the server        |
 
 The server exits with code 1 if a setting is invalid, the database cannot be opened, a migration fails or the port is taken.
+
+### Reverse proxy
+
+`TRUST_PROXY` tells the server where to find the client's IP address, which the login limit uses. Set it to the exact number of reverse proxies that requests pass through, usually `1`. Each proxy must add the address it received the request from to the `X-Forwarded-For` header.
+
+- **`0` behind a proxy**: all clients share the proxy's address, and so share the count for a username. A stranger's failed logins can then lock an employee out.
+- **Higher than the real number**: clients can make up their address and get past the login limit. The same happens if they can reach the server without going through the proxies.
 
 ## Commands
 

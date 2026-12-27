@@ -1,12 +1,15 @@
 export interface Config {
   port: number;
   databasePath: string;
+  /** Number of reverse proxies in front of the server. */
+  trustProxy: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   return {
     port: parsePort(env.PORT ?? "3000"),
     databasePath: parseDatabasePath(env.DATABASE_PATH ?? "./data/inventory.db"),
+    trustProxy: parseTrustProxy(env.TRUST_PROXY ?? "0"),
   };
 }
 
@@ -26,4 +29,14 @@ function parseDatabasePath(value: string): string {
     throw new Error("DATABASE_PATH must not be empty");
   }
   return value;
+}
+
+function parseTrustProxy(value: string): number {
+  const proxies = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(proxies)) {
+    throw new Error(
+      `TRUST_PROXY must be a non-negative integer, got ${JSON.stringify(value)}`,
+    );
+  }
+  return proxies;
 }

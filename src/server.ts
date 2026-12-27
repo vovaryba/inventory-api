@@ -11,7 +11,8 @@ try {
   const config = loadConfig(process.env);
   const db = openDatabase(config.databasePath);
 
-  createApp({ db }).listen(config.port, (error) => {
+  const app = createApp({ db, trustProxy: config.trustProxy });
+  app.listen(config.port, (error) => {
     if (error) {
       exitWithError(error);
     }
