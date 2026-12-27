@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract.
 
 **Blocked by:** 02 (Record receipts and issues)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `PATCH /products/:id` takes any of `name`, `sku` and `unit` and returns 200 with the product. Fields that are left out stay as they are, and a body with none of them changes nothing.
 - [ ] Values follow the same rules as when creating a product. A broken rule returns 400 and changes nothing.
