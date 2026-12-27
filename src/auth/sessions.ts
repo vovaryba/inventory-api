@@ -24,6 +24,10 @@ export function findSession(db: Database, token: string) {
     .get();
 }
 
+export function deleteSession(db: Database, tokenHash: string) {
+  db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)).run();
+}
+
 // A fast hash is enough because the token is random.
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("base64url");

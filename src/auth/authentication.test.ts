@@ -126,7 +126,7 @@ test("a handler behind the guard can read the employee and the session", async (
   const { app, db } = await createTestApp();
   await createEmployee(db, { username: "boris", password });
   const token = await logIn(app);
-  // No endpoint of the app uses them yet, so put one behind the same guard.
+  // No endpoint of the app returns them, so put one behind the same guard.
   const guarded = express();
   guarded.use(createAuthenticationGuard(db));
   guarded.get("/", (req, res) => {

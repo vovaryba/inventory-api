@@ -1,6 +1,7 @@
 import express from "express";
 import { createAuthenticationGuard } from "./auth/authentication.ts";
 import { createLoginHandlers } from "./auth/login-handlers.ts";
+import { createLogoutHandler } from "./auth/logout-handler.ts";
 import type { Database } from "./db/database.ts";
 import { errorHandler, notFoundHandler } from "./errors.ts";
 import { healthHandler } from "./health/handler.ts";
@@ -19,6 +20,8 @@ export function createApp({ db }: AppDependencies) {
 
   // Everything below requires a valid token. Add new endpoints and body parsers here.
   app.use(createAuthenticationGuard(db));
+
+  app.post("/auth/logout", createLogoutHandler(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

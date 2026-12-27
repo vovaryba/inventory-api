@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Only logged-in employees can use the API. So far it has no stock endpoints, only the health check and login.
+Only logged-in employees can use the API. So far it has no stock endpoints, only the health check, login and logout.
 
 > [!WARNING]
 > The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it. Nothing limits password guessing yet, so do not expose the server to a network at all for now.
@@ -72,9 +72,19 @@ Only two endpoints are public and work without a token:
 - `GET /health`
 - `POST /auth/login`
 
-Any other request with a missing, malformed, unknown or expired token gets status 401, `{"error":"Unauthorized"}` and the header `WWW-Authenticate: Bearer`. This includes addresses that do not exist: they give 404 only with a valid token.
+Any other request with a missing, malformed, unknown, expired or logged-out token gets status 401, `{"error":"Unauthorized"}` and the header `WWW-Authenticate: Bearer`. This includes addresses that do not exist: they give 404 only with a valid token.
 
 A token stops working 12 hours after login. Using it does not extend that time, so log in again to get a new one.
+
+## Logging out
+
+Send `POST /auth/logout` with the token and no body:
+
+```sh
+curl -X POST -H "Authorization: Bearer <token>" http://localhost:3000/auth/logout
+```
+
+It responds with status 204 and no body. The token stops working at once, so using it again, even to log out, gives 401. The employee's other devices stay logged in.
 
 ## Configuration
 
