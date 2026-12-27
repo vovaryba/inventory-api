@@ -2,7 +2,10 @@
 
 Inventory management API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-This is the project skeleton. It has no business logic yet, only `GET /health`.
+So far, employees can log in. No endpoint requires a login yet.
+
+> [!WARNING]
+> The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it. Nothing limits password guessing yet, so do not expose the server to a network at all for now.
 
 ## Requirements
 
@@ -19,6 +22,43 @@ Then open <http://localhost:3000/health>. It responds with status 200 and `{"sta
 
 `GET /health` shows only that the server is responding. It does not check the database.
 
+## Employees
+
+There is no registration. The administrator creates each employee with a command on the server, which also works while the server is running:
+
+```sh
+npm run employee:create anna
+```
+
+The command asks for the password twice and does not show it. It needs an interactive terminal. If it fails, it prints the reason and exits with code 1.
+
+- A username has 3 to 32 characters: Latin letters, digits, `.`, `_` and `-`. Upper and lower case are treated the same.
+- A password has 12 to 128 characters of any kind.
+
+## Logging in
+
+Send the username and password as JSON to `POST /auth/login`:
+
+```json
+{ "username": "anna", "password": "correct horse battery" }
+```
+
+The response has a token and the time it expires, 12 hours after login:
+
+```json
+{
+  "token": "pXv0cH0bq0m3v2l1Y8yq0yWm8m0Tn3sJ5b7R2kQwZ9E",
+  "expiresAt": "2026-03-02T08:30:00.000Z"
+}
+```
+
+An employee can be logged in on several devices at once. Each login gives a separate token.
+
+| Status | `error`                        | Cause                                                         |
+| ------ | ------------------------------ | ------------------------------------------------------------- |
+| 400    | `Invalid request body`         | The body is not valid JSON, or a field is missing or not text |
+| 401    | `Invalid username or password` | The username or password is wrong                             |
+
 ## Configuration
 
 To change a setting, copy `.env.example` to `.env` and edit it.
@@ -32,19 +72,20 @@ The server exits with code 1 if a setting is invalid, the database cannot be ope
 
 ## Commands
 
-| Command                | What it does                                      |
-| ---------------------- | ------------------------------------------------- |
-| `npm run dev`          | Start the server and restart it when files change |
-| `npm start`            | Start the server                                  |
-| `npm test`             | Run the tests                                     |
-| `npm run typecheck`    | Check types                                       |
-| `npm run lint`         | Run ESLint                                        |
-| `npm run format`       | Format the files with Prettier                    |
-| `npm run format:check` | Check formatting without changing files           |
-| `npm run db:generate`  | Generate a migration from `src/db/schema.ts`      |
+| Command                              | What it does                                      |
+| ------------------------------------ | ------------------------------------------------- |
+| `npm run dev`                        | Start the server and restart it when files change |
+| `npm start`                          | Start the server                                  |
+| `npm run employee:create <username>` | Create an employee                                |
+| `npm test`                           | Run the tests                                     |
+| `npm run typecheck`                  | Check types                                       |
+| `npm run lint`                       | Run ESLint                                        |
+| `npm run format`                     | Format the files with Prettier                    |
+| `npm run format:check`               | Check formatting without changing files           |
+| `npm run db:generate`                | Generate a migration from `src/db/schema.ts`      |
 
 ## Database
 
-The server applies pending migrations from `drizzle/` when it starts. See [ADR 0001](docs/adr/0001-run-migrations-on-startup.md).
+The server applies pending migrations from `drizzle/` when it starts. `npm run employee:create` applies them too, so after an update, back up the database before running either. See [ADR 0001](docs/adr/0001-run-migrations-on-startup.md).
 
 The database uses WAL mode, so SQLite keeps `-wal` and `-shm` files next to it. To back up the database, stop the server first, then copy the database file together with any `-wal` file.
