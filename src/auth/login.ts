@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { eq, lte } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { employees, sessions } from "../db/schema.ts";
 import { normalizeUsername, type Credentials } from "../employees/employees.ts";
 import { verifyPassword } from "../employees/passwords.ts";
+import { hashToken } from "./sessions.ts";
 
 const sessionDurationMs = 12 * 60 * 60 * 1000;
 
@@ -47,9 +48,4 @@ function findEmployee(db: Database, username: string) {
     .from(employees)
     .where(eq(employees.username, storedUsername))
     .get();
-}
-
-// A fast hash is enough because the token is random.
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("base64url");
 }

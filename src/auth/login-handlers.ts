@@ -1,5 +1,4 @@
 import express, {
-  Router,
   type ErrorRequestHandler,
   type Request,
   type Response,
@@ -8,11 +7,9 @@ import type { Database } from "../db/database.ts";
 import type { Credentials } from "../employees/employees.ts";
 import { login } from "./login.ts";
 
-export function createAuthRouter(db: Database) {
-  const router = Router();
-
-  router.post(
-    "/login",
+/** Creates the handlers of `POST /auth/login`, in the order they run. */
+export function createLoginHandlers(db: Database) {
+  return [
     express.json(),
     bodyErrorHandler,
     async (req: Request, res: Response) => {
@@ -32,9 +29,7 @@ export function createAuthRouter(db: Database) {
         expiresAt: session.expiresAt.toISOString(),
       });
     },
-  );
-
-  return router;
+  ];
 }
 
 // Handles only errors from the body parser, which runs just before it. They are

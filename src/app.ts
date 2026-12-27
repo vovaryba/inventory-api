@@ -1,8 +1,9 @@
 import express from "express";
-import { createAuthRouter } from "./auth/router.ts";
+import { createAuthenticationGuard } from "./auth/authentication.ts";
+import { createLoginHandlers } from "./auth/login-handlers.ts";
 import type { Database } from "./db/database.ts";
 import { errorHandler, notFoundHandler } from "./errors.ts";
-import { healthRouter } from "./health/router.ts";
+import { healthHandler } from "./health/handler.ts";
 
 export interface AppDependencies {
   db: Database;
@@ -11,8 +12,13 @@ export interface AppDependencies {
 export function createApp({ db }: AppDependencies) {
   const app = express();
 
-  app.use("/health", healthRouter);
-  app.use("/auth", createAuthRouter(db));
+  // The only public endpoints. They are not in routers, because a router would
+  // also answer OPTIONS requests and expose any endpoint added to it later.
+  app.get("/health", healthHandler);
+  app.post("/auth/login", createLoginHandlers(db));
+
+  // Everything below requires a valid token. Add new endpoints and body parsers here.
+  app.use(createAuthenticationGuard(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
