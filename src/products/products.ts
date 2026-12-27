@@ -1,10 +1,9 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
-import { products, units } from "../db/schema.ts";
+import { products, units, type Unit } from "../db/schema.ts";
 import { ConflictError, InvalidValueError } from "../errors.ts";
 
 type ProductRow = typeof products.$inferSelect;
-type Unit = (typeof units)[number];
 
 // Sorts in any alphabet and ignores case, which SQLite does only for Latin
 // letters. The locale is fixed so that the order does not depend on the server.

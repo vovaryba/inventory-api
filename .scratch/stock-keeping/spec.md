@@ -107,7 +107,7 @@ The terms used here are defined in the glossary.
 | SKU      | 1 to 64 characters after removing spaces at the ends and replacing runs of spaces inside with one. Latin letters, digits, spaces, `.`, `_`, `-` and `/`. `AB 1` and `AB1` are different.                                           |
 | Unit     | `piece`, `kilogram`, `metre` or `litre`                                                                                                                                                                                           |
 | Quantity | A JSON number greater than 0 and at most 1,000,000. Whole for `piece`, at most 3 decimal places for the other units. Extra decimal places are refused, not rounded.                                                                |
-| Comment  | Optional text of at most 500 characters. A comment that is missing, null, empty or only spaces is stored as no comment.                                                                                                            |
+| Comment  | Optional text of at most 500 characters after removing spaces at the ends. A comment that is missing, null, empty or only spaces is stored as no comment.                                                                                                            |
 
 Lengths count characters, not UTF-16 units, as for passwords.
 

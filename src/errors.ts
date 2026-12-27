@@ -6,6 +6,16 @@ export class InvalidValueError extends Error {}
 /** The current state forbids a valid request. The message is sent to the client. */
 export class ConflictError extends Error {}
 
+/** An issue is larger than the stock. The available stock is sent to the client. */
+export class InsufficientStockError extends ConflictError {
+  readonly available: number;
+
+  constructor(available: number) {
+    super("Quantity is larger than the stock");
+    this.available = available;
+  }
+}
+
 export const notFoundHandler: RequestHandler = (_req, res) => {
   sendNotFound(res);
 };
@@ -22,6 +32,10 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   }
   if (error instanceof InvalidValueError) {
     res.status(400).json({ error: error.message });
+    return;
+  }
+  if (error instanceof InsufficientStockError) {
+    res.status(409).json({ error: error.message, available: error.available });
     return;
   }
   if (error instanceof ConflictError) {

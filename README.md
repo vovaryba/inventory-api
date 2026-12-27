@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Only logged-in employees can use the API. They keep a list of [products](#products) in it. Recording receipts and issues is not possible yet, so the stock of every product is 0.
+Only logged-in employees can use the API. They keep a list of [products](#products) in it and record [receipts and issues](#receipts-and-issues), which change the stock. The history of these movements cannot be viewed yet.
 
 > [!WARNING]
 > The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it, and set [`TRUST_PROXY`](#reverse-proxy) to match.
@@ -149,7 +149,7 @@ The response has the product:
 
 - Spaces at the ends of the name and the SKU are removed. Several spaces in a row inside a SKU become one.
 - SKUs that differ only in case are the same, so `ab-1` is taken if `AB-1` exists. The SKU is shown in the case in which it was typed.
-- A new product always has a `stock` of 0. Other fields in the body are ignored.
+- A new product always has a `stock` of 0. Other fields in the body are ignored. To enter the quantity already on the shelf, [record a receipt](#receipts-and-issues).
 
 The list is sorted by name without regard to case, and then by SKU.
 
@@ -159,6 +159,63 @@ The list is sorted by name without regard to case, and then by SKU.
 | 400    | The broken rule               | A field is missing or breaks its rule                   |
 | 404    | `Not found`                   | The product does not exist, or the id is not a valid id |
 | 409    | `SKU "AB-1" is already taken` | Another product has this SKU                            |
+
+## Receipts and issues
+
+A receipt adds a quantity of a product to the stock when it comes in. An issue takes a quantity out for any reason, such as a sale, damage or loss. Both are called movements. These endpoints need a token.
+
+| Request                       | Success                                 |
+| ----------------------------- | --------------------------------------- |
+| `POST /products/:id/receipts` | 201 with the movement and the new stock |
+| `POST /products/:id/issues`   | 201 with the movement and the new stock |
+
+Send the quantity, and a comment if you like, as JSON:
+
+```json
+{ "quantity": 12.5, "comment": "First delivery" }
+```
+
+The response has the movement and the stock after it:
+
+```json
+{
+  "movement": {
+    "id": 1,
+    "kind": "receipt",
+    "quantity": 12.5,
+    "comment": "First delivery",
+    "recordedBy": "anna",
+    "recordedAt": "2026-03-01T20:30:00.000Z"
+  },
+  "stock": 12.5
+}
+```
+
+| Field      | Rule                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quantity` | A number, not text, greater than 0 and at most 1,000,000. Whole for the unit `piece`, with at most 3 decimal places for the other units.            |
+| `comment`  | Optional text of at most 500 characters. Spaces at the ends are removed. A comment that is missing, null, empty or only spaces is returned as null. |
+
+- A quantity that is too precise is refused, not rounded.
+- `kind` is `receipt` or `issue`. `recordedBy` is the employee whose token was used, and `recordedAt` is the server's time in UTC. Other fields in the body are ignored, so neither can be set.
+- An issue can take exactly all of the stock, but not more. The stock is never negative.
+
+| Status | `error`                             | Cause                                                                       |
+| ------ | ----------------------------------- | --------------------------------------------------------------------------- |
+| 400    | `Invalid request body`              | The body is not a valid JSON object                                         |
+| 400    | The broken rule                     | The quantity is missing, or a field breaks its rule                         |
+| 404    | `Not found`                         | The product does not exist, or the id is not a valid id                     |
+| 409    | `Quantity is larger than the stock` | The issue is larger than the stock, which `available` in the response gives |
+
+For example, an issue of 20 from a stock of 12.5 gets:
+
+```json
+{ "error": "Quantity is larger than the stock", "available": 12.5 }
+```
+
+**Initial stock**: a new product has a stock of 0. Record the quantity already on the shelf as an ordinary receipt.
+
+**Mistakes**: a movement cannot be changed or deleted. To correct one, record the opposite movement: an issue of the same quantity for a wrong receipt, or a receipt for a wrong issue. Then record the right one. A request sent twice records two movements, and is corrected in the same way.
 
 ## Configuration
 

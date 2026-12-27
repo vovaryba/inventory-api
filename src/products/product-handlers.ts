@@ -1,7 +1,12 @@
 import type { Request, Response } from "express";
 import type { Database } from "../db/database.ts";
 import { sendNotFound } from "../errors.ts";
-import { jsonBodyHandlers, sendInvalidBody } from "../json-body.ts";
+import { parseId } from "../ids.ts";
+import {
+  isJsonObject,
+  jsonBodyHandlers,
+  sendInvalidBody,
+} from "../json-body.ts";
 import { createProduct, findProduct, listProducts } from "./products.ts";
 
 /** Creates the handlers of the `/products` endpoints. */
@@ -11,7 +16,7 @@ export function createProductHandlers(db: Database) {
       ...jsonBodyHandlers,
       (req: Request, res: Response) => {
         const body: unknown = req.body;
-        if (typeof body !== "object" || body === null || Array.isArray(body)) {
+        if (!isJsonObject(body)) {
           sendInvalidBody(res);
           return;
         }
@@ -33,9 +38,4 @@ export function createProductHandlers(db: Database) {
       res.json(product);
     },
   };
-}
-
-function parseId(text: string): number | undefined {
-  const id = /^[1-9]\d*$/.test(text) ? Number(text) : NaN;
-  return Number.isSafeInteger(id) ? id : undefined;
 }
