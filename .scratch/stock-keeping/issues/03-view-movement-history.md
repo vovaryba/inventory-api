@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract.
 
 **Blocked by:** 02 (Record receipts and issues)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `GET /products/:id/movements` returns `{ "movements": [...] }`, newest first by id. Each movement has the same form as in the response when it was recorded.
 - [ ] Only movements of that product are returned. A product without movements returns an empty list.
