@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules. Until this ticket is done, nothin
 
 **Blocked by:** 01 (Create an employee and log in)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] After 5 failures, the next attempt for the same username and IP address returns 429 `{ "error": "Too many login attempts" }` with `Retry-After` in seconds, even if the password is correct.
 - [ ] Attempts are allowed again once the oldest of those failures is 15 minutes old.
