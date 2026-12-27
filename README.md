@@ -123,11 +123,12 @@ It responds with status 204 and no body. The token stops working at once, so usi
 
 A product is a kind of goods the shop keeps in stock. All of these endpoints need a token.
 
-| Request             | Success                                           |
-| ------------------- | ------------------------------------------------- |
-| `POST /products`    | 201 with the new product                          |
-| `GET /products`     | 200 with all products, as `{ "products": [...] }` |
-| `GET /products/:id` | 200 with the product                              |
+| Request               | Success                                           |
+| --------------------- | ------------------------------------------------- |
+| `POST /products`      | 201 with the new product                          |
+| `GET /products`       | 200 with all products, as `{ "products": [...] }` |
+| `GET /products/:id`   | 200 with the product                              |
+| `PATCH /products/:id` | 200 with the changed product                      |
 
 To create a product, send its name, SKU and unit as JSON to `POST /products`:
 
@@ -153,12 +154,24 @@ The response has the product:
 
 The list is sorted by name without regard to case, and then by SKU.
 
-| Status | `error`                       | Cause                                                   |
-| ------ | ----------------------------- | ------------------------------------------------------- |
-| 400    | `Invalid request body`        | The body is not a valid JSON object                     |
-| 400    | The broken rule               | A field is missing or breaks its rule                   |
-| 404    | `Not found`                   | The product does not exist, or the id is not a valid id |
-| 409    | `SKU "AB-1" is already taken` | Another product has this SKU                            |
+**Changing a product**: send any of `name`, `sku` and `unit` to `PATCH /products/:id`. The same rules apply as when creating a product:
+
+```json
+{ "name": "Bolt M8", "sku": "AB-2" }
+```
+
+- Fields that are left out stay as they are. If the request is refused, nothing changes.
+- The name and the SKU can be changed at any time. Changing only the case of the SKU works too.
+- The unit can be changed only while the product has no [movements](#receipts-and-issues), so that recorded quantities keep their meaning. Once it has any, the unit is fixed, even if the stock is 0.
+- The stock cannot be changed this way, only by recording a movement.
+
+| Status | `error`                                                    | Cause                                                          |
+| ------ | ---------------------------------------------------------- | -------------------------------------------------------------- |
+| 400    | `Invalid request body`                                     | The body is not a valid JSON object                            |
+| 400    | The broken rule                                            | A field breaks its rule, or is missing when creating a product |
+| 404    | `Not found`                                                | The product does not exist, or the id is not a valid id        |
+| 409    | `SKU "AB-1" is already taken`                              | Another product has this SKU                                   |
+| 409    | `Unit cannot be changed because the product has movements` | The unit would change, but the product has movements           |
 
 ## Receipts and issues
 

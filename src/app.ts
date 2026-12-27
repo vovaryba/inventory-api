@@ -32,6 +32,7 @@ export function createApp({ db, trustProxy = 0 }: AppDependencies) {
   app.post("/products", productHandlers.create);
   app.get("/products", productHandlers.list);
   app.get("/products/:id", productHandlers.view);
+  app.patch("/products/:id", productHandlers.change);
 
   const movementHandlers = createMovementHandlers(db);
   app.post("/products/:id/receipts", movementHandlers.recordReceipt);

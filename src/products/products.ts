@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
-import { products, units, type Unit } from "../db/schema.ts";
+import { movements, products, units, type Unit } from "../db/schema.ts";
 import { ConflictError, InvalidValueError } from "../errors.ts";
 
 type ProductRow = typeof products.$inferSelect;
@@ -39,6 +39,63 @@ export function createProduct(db: Database, input: ProductInput) {
   return toProduct(row);
 }
 
+/**
+ * Changes the fields that are in `input` and leaves the others as they are.
+ * Returns undefined if the product does not exist. Throws an `InvalidValueError`
+ * if a value breaks its rule and a `ConflictError` if the SKU is taken or the
+ * unit would change although the product has movements.
+ */
+export function changeProduct(db: Database, id: number, input: ProductInput) {
+  // "immediate" locks the database before the checks, so that no other process
+  // can record a movement or take the SKU between them and the update.
+  return db.transaction(
+    (tx) => {
+      const product = tx
+        .select()
+        .from(products)
+        .where(eq(products.id, id))
+        .get();
+      if (product === undefined) {
+        return undefined;
+      }
+      const name =
+        input.name === undefined ? product.name : parseName(input.name);
+      const sku = input.sku === undefined ? product.sku : parseSku(input.sku);
+      const unit =
+        input.unit === undefined ? product.unit : parseUnit(input.unit);
+
+      const skuOwner = tx
+        .select({ id: products.id })
+        .from(products)
+        // Compares SKUs in the same way as the unique index, which serves this.
+        .where(
+          and(
+            eq(sql`lower(${products.sku})`, sku.toLowerCase()),
+            ne(products.id, id),
+          ),
+        )
+        .get();
+      if (skuOwner !== undefined) {
+        throw new ConflictError(`SKU "${sku}" is already taken`);
+      }
+      if (unit !== product.unit && hasMovements(tx, id)) {
+        throw new ConflictError(
+          "Unit cannot be changed because the product has movements",
+        );
+      }
+
+      const row = tx
+        .update(products)
+        .set({ name, sku, unit })
+        .where(eq(products.id, id))
+        .returning()
+        .get();
+      return toProduct(row);
+    },
+    { behavior: "immediate" },
+  );
+}
+
 export function findProduct(db: Database, id: number) {
   const row = db.select().from(products).where(eq(products.id, id)).get();
   return row && toProduct(row);
@@ -55,6 +112,16 @@ export function listProducts(db: Database) {
       (a, b) =>
         collator.compare(a.name, b.name) || collator.compare(a.sku, b.sku),
     );
+}
+
+function hasMovements(db: Pick<Database, "select">, productId: number) {
+  const movement = db
+    .select({ id: movements.id })
+    .from(movements)
+    .where(eq(movements.productId, productId))
+    .limit(1)
+    .get();
+  return movement !== undefined;
 }
 
 function toProduct({ id, name, sku, unit, stock }: ProductRow) {
