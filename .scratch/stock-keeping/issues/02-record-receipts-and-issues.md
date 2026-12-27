@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract, and ADR 0003 for
 
 **Blocked by:** 01 (Create and view products)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products/:id/receipts` and `POST /products/:id/issues` return 201 with `movement` and the new `stock`. The movement has `id`, `kind`, `quantity`, `comment`, `recordedBy` and `recordedAt`, as in the spec.
 - [ ] `GET /products` and `GET /products/:id` show the new stock.
