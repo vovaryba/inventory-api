@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules.
 
 **Blocked by:** 02 (Require authentication by default)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `npm run employee:set-password`, `employee:deactivate` and `employee:activate` each take the username as an argument and print a short result. On failure they print the reason and exit with code 1.
 - [ ] `employee:set-password` reads the password the same way as `employee:create` and applies the same rules.
