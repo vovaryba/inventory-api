@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq, lte } from "drizzle-orm";
+import { and, eq, isNull, lte } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { employees, sessions } from "../db/schema.ts";
 import { normalizeUsername, type Credentials } from "../employees/employees.ts";
@@ -13,8 +13,8 @@ export async function login(
   db: Database,
   { username, password }: Credentials,
 ): Promise<{ token: string; expiresAt: Date } | undefined> {
-  const employee = findEmployee(db, username);
-  // Runs for an unknown username too, so that response time does not reveal who exists.
+  const employee = findActiveEmployee(db, username);
+  // Runs for an unknown or deactivated employee too, so that response time does not reveal who exists.
   const verified = await verifyPassword(password, employee?.passwordHash);
   if (employee === undefined || !verified) {
     return undefined;
@@ -23,22 +23,33 @@ export async function login(
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
   const expiresAt = new Date(now + sessionDurationMs);
-  db.transaction((tx) => {
-    tx.delete(sessions)
-      .where(lte(sessions.expiresAt, new Date(now)))
-      .run();
-    tx.insert(sessions)
-      .values({
-        tokenHash: hashToken(token),
-        employeeId: employee.id,
-        expiresAt,
-      })
-      .run();
-  });
-  return { token, expiresAt };
+  const created = db.transaction(
+    (tx) => {
+      // The employee may have been deactivated or given a new password during the check.
+      const current = findActiveEmployee(tx, username);
+      if (current?.passwordHash !== employee.passwordHash) {
+        return false;
+      }
+      tx.delete(sessions)
+        .where(lte(sessions.expiresAt, new Date(now)))
+        .run();
+      tx.insert(sessions)
+        .values({
+          tokenHash: hashToken(token),
+          employeeId: employee.id,
+          expiresAt,
+        })
+        .run();
+      return true;
+    },
+    // Lock before the read. Otherwise a command that writes between the read and
+    // the first write here would make that write fail.
+    { behavior: "immediate" },
+  );
+  return created ? { token, expiresAt } : undefined;
 }
 
-function findEmployee(db: Database, username: string) {
+function findActiveEmployee(db: Pick<Database, "select">, username: string) {
   const storedUsername = normalizeUsername(username);
   if (storedUsername === undefined) {
     return undefined;
@@ -46,6 +57,11 @@ function findEmployee(db: Database, username: string) {
   return db
     .select()
     .from(employees)
-    .where(eq(employees.username, storedUsername))
+    .where(
+      and(
+        eq(employees.username, storedUsername),
+        isNull(employees.deactivatedAt),
+      ),
+    )
     .get();
 }

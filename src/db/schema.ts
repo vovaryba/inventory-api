@@ -6,6 +6,8 @@ export const employees = sqliteTable("employees", {
   username: text().notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  // Empty while the employee is active.
+  deactivatedAt: integer("deactivated_at", { mode: "timestamp_ms" }),
 });
 
 export const sessions = sqliteTable("sessions", {

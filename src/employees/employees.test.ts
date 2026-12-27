@@ -1,6 +1,11 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { openDatabase } from "../db/database.ts";
-import { createEmployee } from "./employees.ts";
+import {
+  activateEmployee,
+  createEmployee,
+  deactivateEmployee,
+  setPassword,
+} from "./employees.ts";
 
 const password = "correct horse battery";
 
@@ -81,5 +86,98 @@ test("rejects a taken username in any case", async () => {
 
   await expect(
     createEmployee(db, { username: "ANNA", password: "another password" }),
+  ).rejects.toThrow('Username "anna" is already taken');
+});
+
+test("sets a password for a username in any case", async () => {
+  const db = openTestDatabase();
+  await createEmployee(db, { username: "anna", password });
+
+  const employee = await setPassword(db, {
+    username: "ANNA",
+    password: "another password",
+  });
+
+  expect(employee.username).toBe("anna");
+});
+
+test.each(["a".repeat(11), "a".repeat(129)])(
+  "does not set the password %j",
+  async (newPassword) => {
+    const db = openTestDatabase();
+    await createEmployee(db, { username: "anna", password });
+
+    await expect(
+      setPassword(db, { username: "anna", password: newPassword }),
+    ).rejects.toThrow("Password must have 12 to 128 characters");
+  },
+);
+
+test.each(["boris", "a b"])(
+  "does not set a password for the unknown employee %j",
+  async (username) => {
+    const db = openTestDatabase();
+    await createEmployee(db, { username: "anna", password });
+
+    await expect(setPassword(db, { username, password })).rejects.toThrow(
+      `Employee "${username}" does not exist`,
+    );
+  },
+);
+
+test("deactivates and activates an employee by username in any case", async () => {
+  const db = openTestDatabase();
+  await createEmployee(db, { username: "anna", password });
+
+  expect(deactivateEmployee(db, "ANNA").username).toBe("anna");
+  expect(activateEmployee(db, "Anna").username).toBe("anna");
+});
+
+test("repeated deactivation succeeds and keeps the first deactivation time", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-01T10:00:00Z") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const db = openTestDatabase();
+  await createEmployee(db, { username: "anna", password });
+  const first = deactivateEmployee(db, "anna");
+
+  vi.setSystemTime(new Date("2026-03-02T10:00:00Z"));
+  const second = deactivateEmployee(db, "anna");
+
+  expect(first.deactivatedAt).toEqual(new Date("2026-03-01T10:00:00Z"));
+  expect(second).toEqual(first);
+});
+
+test("repeated activation succeeds", async () => {
+  const db = openTestDatabase();
+  await createEmployee(db, { username: "anna", password });
+  deactivateEmployee(db, "anna");
+  const first = activateEmployee(db, "anna");
+
+  const second = activateEmployee(db, "anna");
+
+  expect(first.deactivatedAt).toBeNull();
+  expect(second).toEqual(first);
+});
+
+test("does not deactivate or activate an unknown employee", () => {
+  const db = openTestDatabase();
+
+  expect(() => deactivateEmployee(db, "boris")).toThrow(
+    'Employee "boris" does not exist',
+  );
+  expect(() => activateEmployee(db, "boris")).toThrow(
+    'Employee "boris" does not exist',
+  );
+});
+
+test("a deactivated employee keeps their username", async () => {
+  const db = openTestDatabase();
+  await createEmployee(db, { username: "anna", password });
+  deactivateEmployee(db, "anna");
+
+  await expect(
+    createEmployee(db, { username: "anna", password }),
   ).rejects.toThrow('Username "anna" is already taken');
 });
