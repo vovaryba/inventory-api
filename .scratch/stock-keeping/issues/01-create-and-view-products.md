@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract, and ADR 0003 for
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] First, parsing a JSON body and answering 400 for a malformed one is moved out of the login code so that other endpoints can use it. Login behaves exactly as before, its tests pass unchanged, and body errors are still not logged.
 - [ ] `POST /products` returns 201 with the product: `id`, `name`, `sku`, `unit` and `stock`, which is 0. The `archived` field comes with ticket 05.
