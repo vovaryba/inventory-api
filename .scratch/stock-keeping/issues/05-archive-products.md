@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract.
 
 **Blocked by:** 02 (Record receipts and issues), 04 (Change a product)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products/:id/archive` and `POST /products/:id/unarchive` take no body and return 200 with the product.
 - [ ] Every response with a product now has `archived`, true or false.
