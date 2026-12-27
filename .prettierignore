@@ -1,0 +1,5 @@
+package-lock.json
+drizzle/
+.scratch/
+CLAUDE.md
+docs/agents/
