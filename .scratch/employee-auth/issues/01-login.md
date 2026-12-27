@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the full rules and API contract, and ADR 0002 for
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `npm run employee:create` takes the username as an argument and asks for the password twice with hidden input. It refuses to run without an interactive terminal.
 - [ ] The command reports success, or prints the reason and exits with code 1, for an invalid username or password, passwords that do not match, or a taken username.
