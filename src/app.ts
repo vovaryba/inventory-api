@@ -5,6 +5,7 @@ import { createLogoutHandler } from "./auth/logout-handler.ts";
 import type { Database } from "./db/database.ts";
 import { errorHandler, notFoundHandler } from "./errors.ts";
 import { healthHandler } from "./health/handler.ts";
+import { createProductHandlers } from "./products/product-handlers.ts";
 
 export interface AppDependencies {
   db: Database;
@@ -25,6 +26,11 @@ export function createApp({ db, trustProxy = 0 }: AppDependencies) {
   app.use(createAuthenticationGuard(db));
 
   app.post("/auth/logout", createLogoutHandler(db));
+
+  const productHandlers = createProductHandlers(db);
+  app.post("/products", productHandlers.create);
+  app.get("/products", productHandlers.list);
+  app.get("/products/:id", productHandlers.view);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -2,7 +2,7 @@
 
 Inventory management API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-Only logged-in employees can use the API. So far it has no stock endpoints, only the health check, login and logout.
+Only logged-in employees can use the API. They keep a list of [products](#products) in it. Recording receipts and issues is not possible yet, so the stock of every product is 0.
 
 > [!WARNING]
 > The server speaks plain HTTP, so passwords and tokens would cross the network unencrypted. Put a reverse proxy with HTTPS in front of it, and set [`TRUST_PROXY`](#reverse-proxy) to match.
@@ -97,7 +97,7 @@ The server keeps the counts in memory, so a restart clears them.
 Send the token from login in the `Authorization` header of each request:
 
 ```sh
-curl -H "Authorization: Bearer <token>" http://localhost:3000/some-address
+curl -H "Authorization: Bearer <token>" http://localhost:3000/products
 ```
 
 Only two endpoints are public and work without a token:
@@ -118,6 +118,47 @@ curl -X POST -H "Authorization: Bearer <token>" http://localhost:3000/auth/logou
 ```
 
 It responds with status 204 and no body. The token stops working at once, so using it again, even to log out, gives 401. The employee's other devices stay logged in.
+
+## Products
+
+A product is a kind of goods the shop keeps in stock. All of these endpoints need a token.
+
+| Request             | Success                                           |
+| ------------------- | ------------------------------------------------- |
+| `POST /products`    | 201 with the new product                          |
+| `GET /products`     | 200 with all products, as `{ "products": [...] }` |
+| `GET /products/:id` | 200 with the product                              |
+
+To create a product, send its name, SKU and unit as JSON to `POST /products`:
+
+```json
+{ "name": "Bolt M6", "sku": "AB-1", "unit": "piece" }
+```
+
+The response has the product:
+
+```json
+{ "id": 1, "name": "Bolt M6", "sku": "AB-1", "unit": "piece", "stock": 0 }
+```
+
+| Field  | Rule                                                                                          |
+| ------ | --------------------------------------------------------------------------------------------- |
+| `name` | 1 to 200 characters. Several products can have the same name.                                 |
+| `sku`  | 1 to 64 characters: Latin letters, digits, spaces, `.`, `_`, `-` and `/`. Each SKU is unique. |
+| `unit` | `piece`, `kilogram`, `metre` or `litre`                                                       |
+
+- Spaces at the ends of the name and the SKU are removed. Several spaces in a row inside a SKU become one.
+- SKUs that differ only in case are the same, so `ab-1` is taken if `AB-1` exists. The SKU is shown in the case in which it was typed.
+- A new product always has a `stock` of 0. Other fields in the body are ignored.
+
+The list is sorted by name without regard to case, and then by SKU.
+
+| Status | `error`                       | Cause                                                   |
+| ------ | ----------------------------- | ------------------------------------------------------- |
+| 400    | `Invalid request body`        | The body is not a valid JSON object                     |
+| 400    | The broken rule               | A field is missing or breaks its rule                   |
+| 404    | `Not found`                   | The product does not exist, or the id is not a valid id |
+| 409    | `SKU "AB-1" is already taken` | Another product has this SKU                            |
 
 ## Configuration
 

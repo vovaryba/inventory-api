@@ -1,10 +1,7 @@
-import express, {
-  type ErrorRequestHandler,
-  type Request,
-  type Response,
-} from "express";
+import type { Request, Response } from "express";
 import type { Database } from "../db/database.ts";
 import type { Credentials } from "../employees/employees.ts";
+import { jsonBodyHandlers, sendInvalidBody } from "../json-body.ts";
 import { createLoginLimiter } from "./login-limiter.ts";
 import { login } from "./login.ts";
 
@@ -13,8 +10,7 @@ export function createLoginHandlers(db: Database) {
   const limiter = createLoginLimiter();
 
   return [
-    express.json(),
-    bodyErrorHandler,
+    ...jsonBodyHandlers,
     async (req: Request, res: Response) => {
       const credentials = parseCredentials(req.body);
       if (credentials === undefined) {
@@ -49,20 +45,6 @@ export function createLoginHandlers(db: Database) {
       });
     },
   ];
-}
-
-// Handles only errors from the body parser, which runs just before it. They are
-// not logged because they contain the body, and so possibly a password.
-const bodyErrorHandler: ErrorRequestHandler = (error, _req, res, next) => {
-  if (error.status >= 400 && error.status < 500) {
-    sendInvalidBody(res);
-    return;
-  }
-  next(error);
-};
-
-function sendInvalidBody(res: Response) {
-  res.status(400).json({ error: "Invalid request body" });
 }
 
 function parseCredentials(body: unknown): Credentials | undefined {

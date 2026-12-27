@@ -15,6 +15,13 @@
       "when": 1798386246341,
       "tag": "0001_employee_deactivation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798400947989,
+      "tag": "0002_products",
+      "breakpoints": true
     }
   ]
 }
