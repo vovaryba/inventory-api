@@ -6,7 +6,7 @@ See the [spec](../spec.md) for the API contract.
 
 **Blocked by:** 02 (Require authentication by default)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /auth/logout` with a valid token returns 204 with no body.
 - [ ] After that, any request with the same token returns 401, including a second logout.
