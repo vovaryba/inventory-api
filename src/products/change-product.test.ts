@@ -77,7 +77,13 @@ test.each([
     const response = await patch(testApp, "/products/1", change);
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ ...bolt, ...change, id: 1, stock: 0 });
+    expect(response.body).toEqual({
+      ...bolt,
+      ...change,
+      id: 1,
+      stock: 0,
+      archived: false,
+    });
     expect(await getProduct(testApp)).toEqual(response.body);
     expect(await getProduct(testApp, other.id)).toEqual(other);
   },
@@ -95,7 +101,13 @@ test("unknown fields are ignored, so the stock cannot be changed", async () => {
   });
 
   expect(response.status).toBe(200);
-  expect(response.body).toEqual({ ...bolt, name: "Bolt M8", id: 1, stock: 5 });
+  expect(response.body).toEqual({
+    ...bolt,
+    name: "Bolt M8",
+    id: 1,
+    stock: 5,
+    archived: false,
+  });
   expect(await getProduct(testApp)).toEqual(response.body);
 });
 
@@ -150,7 +162,12 @@ test.each<[string, object, string]>([
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ error });
-    expect(await getProduct(testApp)).toEqual({ ...bolt, id: 1, stock: 0 });
+    expect(await getProduct(testApp)).toEqual({
+      ...bolt,
+      id: 1,
+      stock: 0,
+      archived: false,
+    });
   },
 );
 
@@ -201,7 +218,12 @@ test.each([
     expect(response.body).toEqual({
       error: expect.stringMatching(/^SKU "cd 1" is already taken$/i),
     });
-    expect(await getProduct(testApp)).toEqual({ ...bolt, id: 1, stock: 0 });
+    expect(await getProduct(testApp)).toEqual({
+      ...bolt,
+      id: 1,
+      stock: 0,
+      archived: false,
+    });
     expect(await getProduct(testApp, other.id)).toEqual(other);
   },
 );
@@ -215,7 +237,13 @@ test.each([
   const response = await patch(testApp, "/products/1", { sku });
 
   expect(response.status).toBe(200);
-  expect(response.body).toEqual({ ...bolt, sku, id: 1, stock: 0 });
+  expect(response.body).toEqual({
+    ...bolt,
+    sku,
+    id: 1,
+    stock: 0,
+    archived: false,
+  });
   expect(await getProduct(testApp)).toEqual(response.body);
 });
 
@@ -263,7 +291,12 @@ test("the name and SKU of a product with movements can be changed, also when its
   const response = await patch(testApp, "/products/1", change);
 
   expect(response.status).toBe(200);
-  expect(response.body).toEqual({ ...change, id: 1, stock: 5 });
+  expect(response.body).toEqual({
+    ...change,
+    id: 1,
+    stock: 5,
+    archived: false,
+  });
 });
 
 test("movements of another product do not fix the unit", async () => {

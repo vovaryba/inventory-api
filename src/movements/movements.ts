@@ -8,7 +8,11 @@ import {
   type MovementKind,
   type Unit,
 } from "../db/schema.ts";
-import { InsufficientStockError, InvalidValueError } from "../errors.ts";
+import {
+  ArchivedProductError,
+  InsufficientStockError,
+  InvalidValueError,
+} from "../errors.ts";
 import { parseId } from "../ids.ts";
 import { findProduct } from "../products/products.ts";
 
@@ -32,7 +36,8 @@ export interface MovementContext {
 /**
  * Records a movement and updates the stock of the product. Returns undefined if
  * the product does not exist. Throws an `InvalidValueError` if a value breaks its
- * rule and an `InsufficientStockError` if an issue is larger than the stock.
+ * rule, an `ArchivedProductError` if the product is archived and an
+ * `InsufficientStockError` if an issue is larger than the stock.
  */
 export function recordMovement(
   db: Database,
@@ -54,6 +59,9 @@ export function recordMovement(
       const quantity = parseQuantity(input.quantity, product.unit);
       const comment = parseComment(input.comment);
 
+      if (product.archivedAt !== null) {
+        throw new ArchivedProductError();
+      }
       if (kind === "issue" && quantity > product.stock) {
         throw new InsufficientStockError(product.stock / 1000);
       }

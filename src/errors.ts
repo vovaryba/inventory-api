@@ -6,6 +6,13 @@ export class InvalidValueError extends Error {}
 /** The current state forbids a valid request. The message is sent to the client. */
 export class ConflictError extends Error {}
 
+/** The product is archived, so it cannot be changed or have new movements. */
+export class ArchivedProductError extends ConflictError {
+  constructor() {
+    super("Product is archived");
+  }
+}
+
 /** An issue is larger than the stock. The available stock is sent to the client. */
 export class InsufficientStockError extends ConflictError {
   readonly available: number;

@@ -8,10 +8,12 @@ import {
   sendInvalidBody,
 } from "../json-body.ts";
 import {
+  archiveProduct,
   changeProduct,
   createProduct,
   findProduct,
   listProducts,
+  unarchiveProduct,
 } from "./products.ts";
 
 /** Creates the handlers of the `/products` endpoints. */
@@ -29,8 +31,8 @@ export function createProductHandlers(db: Database) {
       },
     ],
 
-    list(_req: Request, res: Response) {
-      res.json({ products: listProducts(db) });
+    list(req: Request, res: Response) {
+      res.json({ products: listProducts(db, req.query.archived) });
     },
 
     view(req: Request<{ id: string }>, res: Response) {
@@ -61,5 +63,23 @@ export function createProductHandlers(db: Database) {
         res.json(product);
       },
     ],
+
+    archive: createArchivingHandler(db, archiveProduct),
+    unarchive: createArchivingHandler(db, unarchiveProduct),
+  };
+}
+
+function createArchivingHandler(
+  db: Database,
+  setArchived: typeof archiveProduct | typeof unarchiveProduct,
+) {
+  return (req: Request<{ id: string }>, res: Response) => {
+    const id = parseId(req.params.id);
+    const product = id === undefined ? undefined : setArchived(db, id);
+    if (product === undefined) {
+      sendNotFound(res);
+      return;
+    }
+    res.json(product);
   };
 }

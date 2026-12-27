@@ -123,12 +123,14 @@ It responds with status 204 and no body. The token stops working at once, so usi
 
 A product is a kind of goods the shop keeps in stock. All of these endpoints need a token.
 
-| Request               | Success                                           |
-| --------------------- | ------------------------------------------------- |
-| `POST /products`      | 201 with the new product                          |
-| `GET /products`       | 200 with all products, as `{ "products": [...] }` |
-| `GET /products/:id`   | 200 with the product                              |
-| `PATCH /products/:id` | 200 with the changed product                      |
+| Request                        | Success                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `POST /products`               | 201 with the new product                                                                      |
+| `GET /products`                | 200 with the products that are not [archived](#archived-products), as `{ "products": [...] }` |
+| `GET /products/:id`            | 200 with the product                                                                          |
+| `PATCH /products/:id`          | 200 with the changed product                                                                  |
+| `POST /products/:id/archive`   | 200 with the archived product                                                                 |
+| `POST /products/:id/unarchive` | 200 with the unarchived product                                                               |
 
 To create a product, send its name, SKU and unit as JSON to `POST /products`:
 
@@ -139,7 +141,14 @@ To create a product, send its name, SKU and unit as JSON to `POST /products`:
 The response has the product:
 
 ```json
-{ "id": 1, "name": "Bolt M6", "sku": "AB-1", "unit": "piece", "stock": 0 }
+{
+  "id": 1,
+  "name": "Bolt M6",
+  "sku": "AB-1",
+  "unit": "piece",
+  "stock": 0,
+  "archived": false
+}
 ```
 
 | Field  | Rule                                                                                          |
@@ -161,17 +170,39 @@ The list is sorted by name without regard to case, and then by SKU.
 ```
 
 - Fields that are left out stay as they are. If the request is refused, nothing changes.
-- The name and the SKU can be changed at any time. Changing only the case of the SKU works too.
+- The name and the SKU can be changed at any time, unless the product is [archived](#archived-products). Changing only the case of the SKU works too.
 - The unit can be changed only while the product has no [movements](#receipts-and-issues), so that recorded quantities keep their meaning. Once it has any, the unit is fixed, even if the stock is 0.
 - The stock cannot be changed this way, only by recording a movement.
+
+### Archived products
+
+Archive a product that the shop no longer keeps, and unarchive it if the shop brings it back. Both requests take no body:
+
+```sh
+curl -X POST -H "Authorization: Bearer <token>" http://localhost:3000/products/1/archive
+curl -X POST -H "Authorization: Bearer <token>" http://localhost:3000/products/1/unarchive
+```
+
+- Only a product with a stock of 0 can be archived.
+- An archived product has `archived` set to true. `GET /products` leaves it out, but `GET /products/:id` and its [history](#movement-history) still work.
+- It cannot be changed or have new receipts and issues until it is unarchived.
+- Its SKU stays taken.
+- Archiving an archived product, or unarchiving one that is not archived, succeeds and changes nothing.
+
+To list only the archived products, in the same order, send `GET /products?archived=true`. `?archived=false` is the same as leaving it out.
+
+### Product errors
 
 | Status | `error`                                                    | Cause                                                          |
 | ------ | ---------------------------------------------------------- | -------------------------------------------------------------- |
 | 400    | `Invalid request body`                                     | The body is not a valid JSON object                            |
 | 400    | The broken rule                                            | A field breaks its rule, or is missing when creating a product |
+| 400    | `archived must be true or false`                           | `archived` in the address of the list has another value        |
 | 404    | `Not found`                                                | The product does not exist, or the id is not a valid id        |
 | 409    | `SKU "AB-1" is already taken`                              | Another product has this SKU                                   |
 | 409    | `Unit cannot be changed because the product has movements` | The unit would change, but the product has movements           |
+| 409    | `Product is archived`                                      | An archived product cannot be changed                          |
+| 409    | `Product cannot be archived because it has stock`          | The stock is not 0 when archiving                              |
 
 ## Receipts and issues
 
@@ -218,6 +249,7 @@ The response has the movement and the stock after it:
 | 400    | `Invalid request body`              | The body is not a valid JSON object                                         |
 | 400    | The broken rule                     | The quantity is missing, or a field breaks its rule                         |
 | 404    | `Not found`                         | The product does not exist, or the id is not a valid id                     |
+| 409    | `Product is archived`               | An [archived product](#archived-products) cannot have new movements         |
 | 409    | `Quantity is larger than the stock` | The issue is larger than the stock, which `available` in the response gives |
 
 For example, an issue of 20 from a stock of 12.5 gets:

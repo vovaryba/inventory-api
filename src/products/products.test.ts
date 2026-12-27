@@ -52,6 +52,7 @@ test("creating a product responds with 201 and the product with a stock of 0", a
     sku: "AB-1",
     unit: "piece",
     stock: 0,
+    archived: false,
   });
 });
 
@@ -63,7 +64,12 @@ test("a created product can be viewed by its id", async () => {
   const response = await get(testApp, `/products/${product.id}`);
 
   expect(response.status).toBe(200);
-  expect(response.body).toEqual({ ...bolt, id: product.id, stock: 0 });
+  expect(response.body).toEqual({
+    ...bolt,
+    id: product.id,
+    stock: 0,
+    archived: false,
+  });
 });
 
 test("unknown fields are ignored, so a new product still has a stock of 0", async () => {
@@ -76,7 +82,12 @@ test("unknown fields are ignored, so a new product still has a stock of 0", asyn
     color: "red",
   });
 
-  expect(product).toEqual({ ...bolt, id: product.id, stock: 0 });
+  expect(product).toEqual({
+    ...bolt,
+    id: product.id,
+    stock: 0,
+    archived: false,
+  });
   expect(product.id).not.toBe(77);
 });
 
@@ -192,7 +203,13 @@ test.each([
 
   const product = await createProduct(testApp, { ...bolt, ...change });
 
-  expect(product).toEqual({ ...bolt, ...change, id: product.id, stock: 0 });
+  expect(product).toEqual({
+    ...bolt,
+    ...change,
+    id: product.id,
+    stock: 0,
+    archived: false,
+  });
 });
 
 test("extra spaces are removed from the name and the SKU", async () => {

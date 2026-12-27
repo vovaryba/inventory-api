@@ -1,7 +1,11 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { movements, products, units, type Unit } from "../db/schema.ts";
-import { ConflictError, InvalidValueError } from "../errors.ts";
+import {
+  ArchivedProductError,
+  ConflictError,
+  InvalidValueError,
+} from "../errors.ts";
 
 type ProductRow = typeof products.$inferSelect;
 
@@ -42,8 +46,8 @@ export function createProduct(db: Database, input: ProductInput) {
 /**
  * Changes the fields that are in `input` and leaves the others as they are.
  * Returns undefined if the product does not exist. Throws an `InvalidValueError`
- * if a value breaks its rule and a `ConflictError` if the SKU is taken or the
- * unit would change although the product has movements.
+ * if a value breaks its rule and a `ConflictError` if the product is archived,
+ * the SKU is taken or the unit would change although the product has movements.
  */
 export function changeProduct(db: Database, id: number, input: ProductInput) {
   // "immediate" locks the database before the checks, so that no other process
@@ -64,6 +68,9 @@ export function changeProduct(db: Database, id: number, input: ProductInput) {
       const unit =
         input.unit === undefined ? product.unit : parseUnit(input.unit);
 
+      if (product.archivedAt !== null) {
+        throw new ArchivedProductError();
+      }
       const skuOwner = tx
         .select({ id: products.id })
         .from(products)
@@ -96,16 +103,79 @@ export function changeProduct(db: Database, id: number, input: ProductInput) {
   );
 }
 
+/**
+ * Archives a product, or leaves it as it is if it is already archived. Returns
+ * undefined if the product does not exist. Throws a `ConflictError` if it has
+ * stock.
+ */
+export function archiveProduct(db: Database, id: number) {
+  // "immediate" locks the database before the stock is read, so that no other
+  // process can record a receipt between the check and the update.
+  return db.transaction(
+    (tx) => {
+      const product = tx
+        .select()
+        .from(products)
+        .where(eq(products.id, id))
+        .get();
+      if (product === undefined) {
+        return undefined;
+      }
+      if (product.archivedAt !== null) {
+        return toProduct(product);
+      }
+      if (product.stock > 0) {
+        throw new ConflictError(
+          "Product cannot be archived because it has stock",
+        );
+      }
+      const row = tx
+        .update(products)
+        .set({ archivedAt: new Date() })
+        .where(eq(products.id, id))
+        .returning()
+        .get();
+      return toProduct(row);
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/**
+ * Unarchives a product, or leaves it as it is if it is not archived. Returns
+ * undefined if the product does not exist.
+ */
+export function unarchiveProduct(db: Database, id: number) {
+  const row = db
+    .update(products)
+    .set({ archivedAt: null })
+    .where(eq(products.id, id))
+    .returning()
+    .get();
+  // Drizzle types the row as always present, but an unknown id returns none.
+  return (row as typeof row | undefined) && toProduct(row);
+}
+
 export function findProduct(db: Database, id: number) {
   const row = db.select().from(products).where(eq(products.id, id)).get();
   return row && toProduct(row);
 }
 
-/** Returns all products, sorted by name and then by SKU. */
-export function listProducts(db: Database) {
+/**
+ * Returns the products that are not archived, or only the archived ones, sorted
+ * by name and then by SKU. `archived` is the value as a client sent it. Throws an
+ * `InvalidValueError` if it is given and is neither "true" nor "false".
+ */
+export function listProducts(db: Database, archived: unknown) {
+  const onlyArchived = archived !== undefined && parseArchived(archived);
   return db
     .select()
     .from(products)
+    .where(
+      onlyArchived
+        ? isNotNull(products.archivedAt)
+        : isNull(products.archivedAt),
+    )
     .all()
     .map(toProduct)
     .sort(
@@ -124,9 +194,23 @@ function hasMovements(db: Pick<Database, "select">, productId: number) {
   return movement !== undefined;
 }
 
-function toProduct({ id, name, sku, unit, stock }: ProductRow) {
-  // The stock is stored in thousandths of the unit.
-  return { id, name, sku, unit, stock: stock / 1000 };
+function toProduct({ id, name, sku, unit, stock, archivedAt }: ProductRow) {
+  return {
+    id,
+    name,
+    sku,
+    unit,
+    // Stored in thousandths of the unit.
+    stock: stock / 1000,
+    archived: archivedAt !== null,
+  };
+}
+
+function parseArchived(value: unknown): boolean {
+  if (value !== "true" && value !== "false") {
+    throw new InvalidValueError("archived must be true or false");
+  }
+  return value === "true";
 }
 
 function parseName(value: unknown): string {

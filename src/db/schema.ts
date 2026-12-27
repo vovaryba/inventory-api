@@ -39,6 +39,8 @@ export const products = sqliteTable(
     unit: text({ enum: units }).notNull(),
     // In thousandths of the unit, so that sums are exact.
     stock: integer().notNull().default(0),
+    // Empty unless the product is archived.
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
   },
   (table) => [
     // SQLite lowers only Latin letters, but a SKU has no others.
